@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PDF Editor</title>
+  <meta name="description" content="Edit PDF langsung di browser. File tidak pernah diupload ke server.">
+  <meta name="theme-color" content="#d33a3a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="PDF Editor">
+  <link rel="stylesheet" href="style.css">
+  <script src="vendor/pdf-lib/pdf-lib.min.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">PDF</span>
+      <span class="brand-name">Editor</span>
+      <span class="privacy" title="Semua proses berjalan di browser kamu">🔒 File tidak diupload</span>
+      <button class="install-badge" data-install hidden title="Install sebagai aplikasi, bisa dipakai offline">
+        <span class="ib-icon">⬇</span> Install Aplikasi
+      </button>
+    </div>
+    <div class="actions">
+      <button id="btnOpen" class="btn">Buka PDF</button>
+      <button id="btnAppend" class="btn" disabled title="Gabungkan PDF lain di akhir dokumen">+ Gabung PDF</button>
+      <span class="sep"></span>
+      <button id="btnUndo" class="btn icon" disabled title="Undo (Ctrl+Z)">↶</button>
+      <button id="btnRedo" class="btn icon" disabled title="Redo (Ctrl+Y)">↷</button>
+      <span class="sep"></span>
+      <button id="btnZoomOut" class="btn icon" disabled title="Perkecil">−</button>
+      <button id="btnZoomFit" class="btn zoom" disabled title="Sesuaikan lebar">100%</button>
+      <button id="btnZoomIn" class="btn icon" disabled title="Perbesar">+</button>
+      <span class="sep"></span>
+      <button id="btnDownload" class="btn primary" disabled>Download PDF</button>
+    </div>
+  </header>
+
+  <div class="toolbar" id="toolbar">
+    <div class="tools">
+      <button class="tool active" data-tool="select" title="Pilih & pindahkan (V)">⬚ Pilih</button>
+      <button class="tool" data-tool="text" title="Tambah teks (T)">T Teks</button>
+      <button class="tool" data-tool="image" title="Tambah gambar">🖼 Gambar</button>
+      <button class="tool" data-tool="sign" title="Tanda tangan">✍ Tanda Tangan</button>
+      <button class="tool" data-tool="whiteout" title="Kotak penutup (W)">▭ Kotak Putih</button>
+      <button class="tool" data-tool="highlight" title="Highlight (H)">▬ Highlight</button>
+      <button class="tool" data-tool="draw" title="Coret bebas (D)">✎ Coret</button>
+    </div>
+    <div class="props">
+      <label class="prop" data-for="text">
+        <select id="propFont">
+          <option value="helv">Helvetica</option>
+          <option value="times">Times</option>
+          <option value="courier">Courier</option>
+        </select>
+      </label>
+      <label class="prop" data-for="text">
+        <input id="propSize" type="number" min="4" max="200" step="1" value="16" title="Ukuran huruf">
+      </label>
+      <button class="prop btn icon" id="propBold" data-for="text" title="Tebal"><b>B</b></button>
+      <label class="prop" data-for="stroke" title="Ketebalan garis">
+        <input id="propStroke" type="range" min="1" max="20" value="3">
+      </label>
+      <label class="prop" data-for="color" title="Warna">
+        <input id="propColor" type="color" value="#000000">
+      </label>
+      <button class="prop btn danger" id="btnDelItem" data-for="selected" title="Hapus objek (Delete)">Hapus objek</button>
+    </div>
+  </div>
+  <div class="hint" id="hint"></div>
+
+  <main id="viewer">
+    <div id="empty" class="empty">
+      <div class="drop">
+        <div class="drop-icon">📄</div>
+        <h1>Edit PDF langsung di browser</h1>
+        <p>Tarik &amp; lepas file PDF ke sini, atau</p>
+        <button id="btnOpen2" class="btn primary big">Pilih file PDF</button>
+        <p class="muted">File kamu diproses di komputer kamu sendiri dan tidak pernah dikirim ke server.</p>
+        <div class="badges">
+          <span class="badge">🔒 Tanpa upload</span>
+          <span class="badge">✈️ Bisa offline</span>
+          <span class="badge">💸 Gratis</span>
+        </div>
+        <button class="store-badge" data-install hidden>
+          <img src="icons/icon-192.png" alt="" width="36" height="36">
+          <span class="sb-text"><small>Download gratis sebagai</small><strong>Aplikasi PDF Editor</strong></span>
+          <span class="sb-arrow">⬇</span>
+        </button>
+        <p class="sb-note" data-install hidden>Install ke komputer atau HP: muncul di menu Start / layar utama dan bisa dipakai tanpa internet.</p>
+      </div>
+    </div>
+    <div id="pages"></div>
+  </main>
+
+  <div class="dropmask" id="dropmask"><div>Lepaskan file di sini</div></div>
+  <div class="toast" id="toast"></div>
+
+  <dialog id="signDialog">
+    <form method="dialog" class="sign">
+      <h2>Buat tanda tangan</h2>
+      <canvas id="signCanvas"></canvas>
+      <div class="sign-row">
+        <div class="swatches">
+          <button type="button" class="swatch active" data-color="#111111" style="background:#111111" title="Hitam"></button>
+          <button type="button" class="swatch" data-color="#1a3fbf" style="background:#1a3fbf" title="Biru"></button>
+          <button type="button" class="swatch" data-color="#c62828" style="background:#c62828" title="Merah"></button>
+        </div>
+        <button type="button" class="btn" id="signClear">Bersihkan</button>
+        <span class="grow"></span>
+        <button value="cancel" class="btn">Batal</button>
+        <button type="button" class="btn primary" id="signUse">Pakai</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="installDialog">
+    <form method="dialog" class="install-help">
+      <img src="icons/icon-192.png" alt="" width="64" height="64">
+      <h2>Install PDF Editor</h2>
+      <div id="installSteps"></div>
+      <div class="sign-row"><span class="grow"></span><button class="btn primary">Mengerti</button></div>
+    </form>
+  </dialog>
+
+  <input type="file" id="filePdf" accept="application/pdf,.pdf" hidden>
+  <input type="file" id="fileAppend" accept="application/pdf,.pdf" multiple hidden>
+  <input type="file" id="fileImage" accept="image/*" hidden>
+</body>
+</html>
